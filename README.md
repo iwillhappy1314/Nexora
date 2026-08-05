@@ -18,13 +18,41 @@ Nexora is a lightweight, high-performance bandwidth monitoring and QoS traffic m
 
 ---
 
+## How to Connect to Router via SSH
+
+Before running installation commands, you need to connect to your OpenWrt router terminal via SSH.
+
+### 1. Windows (PowerShell / Command Prompt) or macOS / Linux (Terminal)
+
+Open your terminal or PowerShell and run:
+
+```bash
+ssh root@192.168.1.1
+```
+*(Replace `192.168.1.1` with your router's IP address if different)*
+
+- **First-time connection notice:** Type `yes` and press Enter when asked to trust the host key.
+- **Password:** Enter your router root password when prompted. (Note: If no password has been set on OpenWrt yet, simply press Enter).
+
+---
+
+### 2. Using PuTTY on Windows (GUI Method)
+
+1. Download and open [PuTTY](https://www.putty.org/).
+2. In **Host Name (or IP address)**, enter: `192.168.1.1`.
+3. Ensure **Port** is set to `22` and Connection Type is `SSH`.
+4. Click **Open**.
+5. When the terminal opens, type `root` for **login as**, then press Enter.
+
+---
+
 ## Installation
 
 There are two ways to install Nexora depending on whether your router has internet access.
 
 ### Option 1 — Online Installation (Router has internet access)
 
-SSH into your router and run one of the following commands:
+Connect to your router via SSH and run one of the following commands:
 
 **Using wget (available by default on OpenWrt):**
 ```bash
