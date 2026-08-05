@@ -101,21 +101,16 @@ if [ "$IS_ROUTER" -eq 1 ]; then
         fi
     fi
 
+    # Fallback extraction if package manager failed (e.g. OpenWrt 25.12+ APK format mismatch)
     if [ ! -f /usr/libexec/nexora/netmon-daemon.sh ]; then
+        printf "%b\n" " ${YELLOW}Package manager install missed core files. Running direct extraction fallback ...${NC}"
+        [ ! -s /tmp/nexora.ipk ] && dl_file "https://raw.githubusercontent.com/${GITHUB_USER}/${GITHUB_REPO}/${BRANCH}/packages/luci-app-nexora_${IPK_VER}_all.ipk" /tmp/nexora.ipk || true
         for pkg in "$IPK_FILE" /tmp/nexora.ipk /tmp/luci-app-nexora*.ipk /tmp/*.ipk; do
             if [ -n "$pkg" ] && [ -s "$pkg" ]; then
                 rm -rf /tmp/ipk_extract && mkdir -p /tmp/ipk_extract
                 (tar -xzf "$pkg" -C /tmp/ipk_extract 2>/dev/null || tar -xf "$pkg" -C /tmp/ipk_extract 2>/dev/null || true)
                 [ -f /tmp/ipk_extract/data.tar.gz ] && tar -xzf /tmp/ipk_extract/data.tar.gz -C / 2>/dev/null || true
                 rm -rf /tmp/ipk_extract
-            fi
-        done
-        for pkg in "$APK_FILE" /tmp/nexora.apk /tmp/luci-app-nexora*.apk /tmp/*.apk; do
-            if [ -n "$pkg" ] && [ -s "$pkg" ]; then
-                rm -rf /tmp/apk_extract && mkdir -p /tmp/apk_extract
-                (tar -xzf "$pkg" -C /tmp/apk_extract 2>/dev/null || tar -xf "$pkg" -C /tmp/apk_extract 2>/dev/null || true)
-                [ -f /tmp/apk_extract/data.tar.gz ] && tar -xzf /tmp/apk_extract/data.tar.gz -C / 2>/dev/null || true
-                rm -rf /tmp/apk_extract
             fi
         done
     fi
