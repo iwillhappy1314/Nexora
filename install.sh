@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # ==============================================================================
 # Nexora LuCI Application - Universal Installer (Linux, macOS, OpenWrt Router)
 # Runs locally on PC (via SSH) OR directly on OpenWrt router
@@ -22,7 +22,7 @@ NC='\033[0m'
 
 SSH_OPTS="-o ConnectTimeout=8 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || echo "")"
+SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd || echo "")"
 
 IPK_FILE=""
 [ -f "$SCRIPT_DIR/packages/luci-app-nexora_${IPK_VER}_all.ipk" ] && IPK_FILE="$SCRIPT_DIR/packages/luci-app-nexora_${IPK_VER}_all.ipk"
@@ -44,9 +44,9 @@ if [ -f /etc/openwrt_release ] || ( [ -f /etc/os-release ] && grep -qi "openwrt"
     IS_ROUTER=1
 fi
 
-echo -e "${CYAN}==========================================================${NC}"
-echo -e "${CYAN}        Nexora OpenWrt Router Deployer (Bash)             ${NC}"
-echo -e "${CYAN}==========================================================${NC}"
+printf "%b\n" "${CYAN}==========================================================${NC}"
+printf "%b\n" "${CYAN}        Nexora OpenWrt Router Deployer (sh/ash)           ${NC}"
+printf "%b\n" "${CYAN}==========================================================${NC}"
 
 # Helper downloader
 dl_file() {
@@ -66,8 +66,8 @@ dl_file() {
 # DIRECT ON-ROUTER INSTALLATION MODE
 # ==============================================================================
 if [ "$IS_ROUTER" -eq 1 ]; then
-    echo -e "\n${BLUE}[1/3] Direct Router Environment Detected.${NC}"
-    echo -e "${BLUE}[2/3] Protecting existing traffic records & settings ...${NC}"
+    printf "\n%b\n" "${BLUE}[1/3] Direct Router Environment Detected.${NC}"
+    printf "%b\n" "${BLUE}[2/3] Protecting existing traffic records & settings ...${NC}"
 
     [ -x /usr/libexec/nexora/stats-archiver.sh ] && /usr/libexec/nexora/stats-archiver.sh sync >/dev/null 2>&1 || true
     [ -f /etc/config/nexora ] && cp -f /etc/config/nexora /tmp/nexora.config.bak 2>/dev/null || true
@@ -79,12 +79,12 @@ if [ "$IS_ROUTER" -eq 1 ]; then
     [ -d "$HIST_PATH" ] && cp -rf "$HIST_PATH"/* /tmp/nexora_history_backup/ 2>/dev/null || true
     [ -d /etc/nexora/history ] && cp -rf /etc/nexora/history/* /tmp/nexora_history_backup/ 2>/dev/null || true
     [ -d /tmp/nexora ] && cp -rf /tmp/nexora/*.json /tmp/nexora/*.dat /tmp/nexora_history_backup/ 2>/dev/null || true
-    echo -e "${GREEN}[OK] Data backup complete.${NC}"
+    printf "%b\n" "${GREEN}[OK] Data backup complete.${NC}"
 
-    echo -e "\n${BLUE}[3/3] Installing Nexora package ...${NC}"
+    printf "\n%b\n" "${BLUE}[3/3] Installing Nexora package ...${NC}"
 
     if command -v apk >/dev/null 2>&1; then
-        echo -e " Using ${YELLOW}APK${NC} package manager ..."
+        printf "%b\n" " Using ${YELLOW}APK${NC} package manager ..."
         if [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ]; then
             apk add --allow-untrusted --force-non-repository --force-overwrite "$APK_FILE" 2>/dev/null || apk add --allow-untrusted "$APK_FILE" 2>/dev/null || true
         else
@@ -92,7 +92,7 @@ if [ "$IS_ROUTER" -eq 1 ]; then
             [ -s /tmp/nexora.apk ] && apk add --allow-untrusted --force-overwrite /tmp/nexora.apk 2>/dev/null || true
         fi
     else
-        echo -e " Using ${YELLOW}OPKG${NC} package manager ..."
+        printf "%b\n" " Using ${YELLOW}OPKG${NC} package manager ..."
         if [ -n "$IPK_FILE" ] && [ -f "$IPK_FILE" ]; then
             opkg install --force-depends --force-reinstall --force-overwrite "$IPK_FILE" 2>/dev/null || opkg install "$IPK_FILE" 2>/dev/null || true
         else
@@ -153,11 +153,11 @@ if [ "$IS_ROUTER" -eq 1 ]; then
     /etc/init.d/nexora restart >/dev/null 2>&1 || true
 
     if [ -f /usr/libexec/nexora/netmon-daemon.sh ]; then
-        echo -e "\n${CYAN}==========================================================${NC}"
-        echo -e "${GREEN} SUCCESS: Nexora application installed successfully!     ${NC}"
-        echo -e "${CYAN}==========================================================${NC}"
+        printf "\n%b\n" "${CYAN}==========================================================${NC}"
+        printf "%b\n" "${GREEN} SUCCESS: Nexora application installed successfully!     ${NC}"
+        printf "%b\n" "${CYAN}==========================================================${NC}"
     else
-        echo -e "\n${RED}Error: Installation failed! Core files missing.${NC}"
+        printf "\n%b\n" "${RED}Error: Installation failed! Core files missing.${NC}"
         exit 1
     fi
     exit 0
@@ -168,44 +168,45 @@ fi
 # ==============================================================================
 ROUTER_IP="$1"
 if [ -z "$ROUTER_IP" ]; then
-    read -p "Enter Router IP address [default: 192.168.1.1]: " INPUT_IP
+    printf "Enter Router IP address [default: 192.168.1.1]: "
+    read INPUT_IP
     ROUTER_IP="${INPUT_IP:-192.168.1.1}"
 fi
 
-echo -e "\n${CYAN}==========================================================${NC}"
-echo -e "${CYAN}   Connecting to Router ($ROUTER_IP) ...                  ${NC}"
-echo -e "${CYAN}==========================================================${NC}"
+printf "\n%b\n" "${CYAN}==========================================================${NC}"
+printf "%b\n" "${CYAN}   Connecting to Router ($ROUTER_IP) ...                  ${NC}"
+printf "%b\n" "${CYAN}==========================================================${NC}"
 
 # 1. Test SSH Connection
-echo -e "\n${BLUE}[1/4] Testing SSH connection to root@$ROUTER_IP ...${NC}"
+printf "\n%b\n" "${BLUE}[1/4] Testing SSH connection to root@$ROUTER_IP ...${NC}"
 if ! ssh $SSH_OPTS "root@$ROUTER_IP" "echo connection_ok" >/dev/null 2>&1; then
-    echo -e "${RED}Error: Could not connect to root@$ROUTER_IP via SSH.${NC}"
+    printf "%b\n" "${RED}Error: Could not connect to root@$ROUTER_IP via SSH.${NC}"
     exit 1
 fi
-echo -e "${GREEN}[OK] SSH connection successful.${NC}"
+printf "%b\n" "${GREEN}[OK] SSH connection successful.${NC}"
 
 # 2. Protect data
-echo -e "\n${BLUE}[2/4] Protecting existing traffic records & settings ...${NC}"
+printf "\n%b\n" "${BLUE}[2/4] Protecting existing traffic records & settings ...${NC}"
 ssh $SSH_OPTS "root@$ROUTER_IP" "[ -x /usr/libexec/nexora/stats-archiver.sh ] && /usr/libexec/nexora/stats-archiver.sh sync >/dev/null 2>&1 || true; [ -f /etc/config/nexora ] && cp -f /etc/config/nexora /tmp/nexora.config.bak 2>/dev/null || true; HIST_PATH=\$(uci -q get nexora.global.storage_path || echo /etc/nexora/history); rm -rf /tmp/nexora_history_backup; mkdir -p /tmp/nexora_history_backup; [ -d \$HIST_PATH ] && cp -rf \$HIST_PATH/* /tmp/nexora_history_backup/ 2>/dev/null || true; [ -d /etc/nexora/history ] && cp -rf /etc/nexora/history/* /tmp/nexora_history_backup/ 2>/dev/null || true; [ -d /tmp/nexora ] && cp -rf /tmp/nexora/*.json /tmp/nexora/*.dat /tmp/nexora_history_backup/ 2>/dev/null || true" >/dev/null 2>&1 || true
-echo -e "${GREEN}[OK] Traffic history data backed up.${NC}"
+printf "%b\n" "${GREEN}[OK] Traffic history data backed up.${NC}"
 
 # 3. Upload or Download package
-echo -e "\n${BLUE}[3/4] Deploying application package to router ...${NC}"
+printf "\n%b\n" "${BLUE}[3/4] Deploying application package to router ...${NC}"
 LOCAL_FOUND=0
 if [ -n "$IPK_FILE" ] && [ -f "$IPK_FILE" ]; then
-    echo -e " Uploading OPKG package ..."
+    printf "%s\n" " Uploading OPKG package ..."
     cat "$IPK_FILE" | ssh $SSH_OPTS "root@$ROUTER_IP" "cat > /tmp/luci-app-nexora_${IPK_VER}_all.ipk"
     LOCAL_FOUND=1
 fi
 
 if [ -n "$APK_FILE" ] && [ -f "$APK_FILE" ]; then
-    echo -e " Uploading APK package ..."
+    printf "%s\n" " Uploading APK package ..."
     cat "$APK_FILE" | ssh $SSH_OPTS "root@$ROUTER_IP" "cat > /tmp/luci-app-nexora-${APK_VER}.apk"
     LOCAL_FOUND=1
 fi
 
 if [ "$LOCAL_FOUND" -eq 0 ]; then
-    echo -e " Local package not found. Downloading latest build from GitHub directly on router ..."
+    printf "%s\n" " Local package not found. Downloading latest build from GitHub directly on router ..."
     ssh $SSH_OPTS "root@$ROUTER_IP" "USER=\"$GITHUB_USER\" REPO=\"$GITHUB_REPO\" BRANCH=\"$BRANCH\" IPK_V=\"$IPK_VER\" APK_V=\"$APK_VER\" sh -s" << 'EOF' >/dev/null 2>&1 || true
         dl_file() {
             URL="$1"
@@ -228,22 +229,22 @@ if [ "$LOCAL_FOUND" -eq 0 ]; then
         fi
 EOF
 fi
-echo -e "${GREEN}[OK] Package payload deployed.${NC}"
+printf "%b\n" "${GREEN}[OK] Package payload deployed.${NC}"
 
 # 4. Install & restart services
-echo -e "\n${BLUE}[4/4] Installing application & configuring services ...${NC}"
+printf "\n%b\n" "${BLUE}[4/4] Installing application & configuring services ...${NC}"
 ssh $SSH_OPTS "root@$ROUTER_IP" "if command -v apk >/dev/null 2>&1; then [ -f /tmp/nexora.apk ] && apk add --allow-untrusted --force-overwrite /tmp/nexora.apk 2>/dev/null || true; [ -f /tmp/luci-app-nexora-${APK_VER}.apk ] && apk add --allow-untrusted --force-non-repository --force-overwrite /tmp/luci-app-nexora-${APK_VER}.apk 2>/dev/null || true; else [ -f /tmp/nexora.ipk ] && opkg install --force-reinstall --force-overwrite --force-depends /tmp/nexora.ipk 2>/dev/null || true; [ -f /tmp/luci-app-nexora_${IPK_VER}_all.ipk ] && opkg install --force-depends --force-reinstall --force-overwrite /tmp/luci-app-nexora_${IPK_VER}_all.ipk 2>/dev/null || true; fi; if [ ! -f /usr/libexec/nexora/netmon-daemon.sh ]; then for pkg in /tmp/nexora.ipk /tmp/luci-app-nexora*.ipk /tmp/*.ipk; do if [ -s \$pkg ]; then rm -rf /tmp/ipk_extract && mkdir -p /tmp/ipk_extract && (tar -xzf \$pkg -C /tmp/ipk_extract 2>/dev/null || tar -xf \$pkg -C /tmp/ipk_extract 2>/dev/null || true); [ -f /tmp/ipk_extract/data.tar.gz ] && tar -xzf /tmp/ipk_extract/data.tar.gz -C / 2>/dev/null || true; rm -rf /tmp/ipk_extract; fi; done; for pkg in /tmp/nexora.apk /tmp/luci-app-nexora*.apk /tmp/*.apk; do if [ -s \$pkg ]; then rm -rf /tmp/apk_extract && mkdir -p /tmp/apk_extract && (tar -xzf \$pkg -C /tmp/apk_extract 2>/dev/null || tar -xf \$pkg -C /tmp/apk_extract 2>/dev/null || true); [ -f /tmp/apk_extract/data.tar.gz ] && tar -xzf /tmp/apk_extract/data.tar.gz -C / 2>/dev/null || true; rm -rf /tmp/apk_extract; fi; done; fi; rm -f /tmp/nexora.* /tmp/luci-app-nexora* 2>/dev/null || true; [ -d /usr/libexec/nexora ] && chmod +x /usr/libexec/nexora/*; [ -d /usr/libexec/rpcd ] && chmod +x /usr/libexec/rpcd/*; [ -f /etc/init.d/nexora ] && chmod +x /etc/init.d/nexora; rm -f /etc/cron.d/nexora 2>/dev/null || true; if [ -f /tmp/nexora.config.bak ]; then cp -f /tmp/nexora.config.bak /etc/config/nexora && rm -f /tmp/nexora.config.bak; fi; if [ -f /etc/uci-defaults/80_luci-app-nexora ]; then sh /etc/uci-defaults/80_luci-app-nexora >/dev/null 2>&1 || true; rm -f /etc/uci-defaults/80_luci-app-nexora; fi; HIST_PATH=\$(uci -q get nexora.global.storage_path || echo /etc/nexora/history); mkdir -p \$HIST_PATH /tmp/nexora /tmp/nexora/ram_buffer; if [ -d /tmp/nexora_history_backup ]; then cp -rf /tmp/nexora_history_backup/* \$HIST_PATH/ 2>/dev/null || true; cp -rf /tmp/nexora_history_backup/* /tmp/nexora/ 2>/dev/null || true; cp -rf /tmp/nexora_history_backup/* /tmp/nexora/ram_buffer/ 2>/dev/null || true; rm -rf /tmp/nexora_history_backup; fi; touch /www/luci-static/resources/view/nexora/*.js 2>/dev/null || true; rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/; /etc/init.d/rpcd restart >/dev/null 2>&1 || true; [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd restart >/dev/null 2>&1 || true; /etc/init.d/nexora enable >/dev/null 2>&1 || true; /etc/init.d/nexora restart >/dev/null 2>&1 || true" >/dev/null 2>&1 || true
 
-echo -e "\n${BLUE}Verifying installation ...${NC}"
+printf "\n%b\n" "${BLUE}Verifying installation ...${NC}"
 FINAL_CHECK=$(ssh $SSH_OPTS "root@$ROUTER_IP" '[ -f /usr/libexec/nexora/netmon-daemon.sh ] && [ -f /usr/share/luci/menu.d/luci-app-nexora.json ] && echo "ok" || echo "failed"' 2>/dev/null | tr -d '\r\n')
 
 if [ "$FINAL_CHECK" = "ok" ]; then
-    echo -e "${CYAN}==========================================================${NC}"
-    echo -e "${GREEN} SUCCESS: Nexora installation verified on router!        ${NC}"
-    echo -e "${CYAN}==========================================================${NC}"
-    echo -e " Router Dashboard: ${YELLOW}http://$ROUTER_IP/cgi-bin/luci/admin/network/nexora${NC}"
-    echo -e "${CYAN}==========================================================${NC}"
+    printf "%b\n" "${CYAN}==========================================================${NC}"
+    printf "%b\n" "${GREEN} SUCCESS: Nexora installation verified on router!        ${NC}"
+    printf "%b\n" "${CYAN}==========================================================${NC}"
+    printf "%b\n" " Router Dashboard: ${YELLOW}http://$ROUTER_IP/cgi-bin/luci/admin/network/nexora${NC}"
+    printf "%b\n" "${CYAN}==========================================================${NC}"
 else
-    echo -e "${RED}Error: Installation failed! Core files were not installed properly.${NC}"
+    printf "%b\n" "${RED}Error: Installation failed! Core files were not installed properly.${NC}"
     exit 1
 fi
