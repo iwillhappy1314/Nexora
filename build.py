@@ -4,8 +4,8 @@ import io
 import shutil
 
 # Version definitions (matching build.sh)
-IPK_VER = "1.1.1-1"
-APK_VER = "1.1.1-r1"
+IPK_VER = "1.2.0-1"
+APK_VER = "1.2.0-r1"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.join(SCRIPT_DIR, "luci-app-nexora", "root")
@@ -98,6 +98,8 @@ fi
 touch /www/luci-static/resources/view/nexora/*.js 2>/dev/null || true
 rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/ 2>/dev/null || true
 /etc/init.d/rpcd restart >/dev/null 2>&1 || true
+[ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+[ -x /etc/init.d/nginx ] && /etc/init.d/nginx restart >/dev/null 2>&1 || true
 /etc/init.d/nexora enable >/dev/null 2>&1 || true
 /etc/init.d/nexora restart >/dev/null 2>&1 || true
 

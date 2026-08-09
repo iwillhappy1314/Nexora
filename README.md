@@ -1,26 +1,41 @@
-# Nexora - OpenWrt Traffic Monitoring & Management System
+# Nexora - OpenWrt Traffic Monitoring & Management System (v1.2.0)
 
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-19.07%20%7C%2021.02%20%7C%2022.03%20%7C%2023.05%20%7C%2024.10-blue.svg)](https://openwrt.org)
+[![Version](https://img.shields.io/badge/Version-1.2.0-orange.svg)](https://github.com/jahidulislamzim/Nexora)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Nexora is a lightweight, high-performance bandwidth monitoring and QoS traffic management application for OpenWrt routers. It integrates into the LuCI web interface to provide real-time traffic statistics, per-device accounting, and network rate limiting.
+Nexora is an enterprise-grade, high-performance bandwidth monitoring, Quality of Service (QoS) management, and web access blocking application for OpenWrt routers. It integrates seamlessly into the LuCI web interface to deliver real-time per-device traffic accounting, intelligent rate limiting, quota controls, and persistent telemetry with minimal router CPU overhead.
+
+---
+
+## What's New in v1.2.0
+
+- **Master QoS Toggle Switch** — Enable or disable the entire QoS engine cleanly with one click.
+- **Instant Internet Block & Unblock** — Toggle internet access per connected device instantly via smooth slider controls.
+- **Bandwidth Quota Management** — Set daily, monthly, or total usage data limits with soft and hard quota enforcement.
+- **Transmitter-Aware Real-Time Online Detection** — Authoritative online/offline detection using kernel IP neighbor state, active hostapd Wi-Fi client dumps, and real-time upload packet flows. Eliminates false online status and background noise speeds for offline devices.
+- **App & Preset Web Blocker** — Block major platforms (Social Media, Streaming, Gaming, Adult Content, DoH bypass prevention) and custom domains.
+- **High-Density Compact Rules UI** — Modern, clean table UI with no emojis, status indicators, and compact rule controls.
+- **Native Dual Package Support** — Full support for OpenWrt 24.10+ (`.apk`) and OpenWrt 19.07–23.05 (`.ipk`).
 
 ---
 
 ## Features
 
-- **Real-Time Bandwidth Monitor** — High-precision traffic monitoring with live graphs
-- **Per-Device Accounting** — Tracks download/upload usage per MAC/IP address
-- **Quality of Service (QoS)** — Granular rate limiting and throttling per connected device
-- **Historical Traffic Records** — Persistent daily and monthly usage storage
-- **Dual Package Support** — Native `.apk` for OpenWrt 24.10+ and `.ipk` for OpenWrt 19.07–23.05
-- **Self-Healing Extraction** — Automatic fallback extraction if the package manager encounters issues
+- **Real-Time Bandwidth Monitor** — High-precision traffic monitoring with live telemetry graphs.
+- **Per-Device Traffic Accounting** — Tracks download/upload usage and total session traffic per MAC and IP address.
+- **Quality of Service (QoS)** — Fine-grained download and upload rate limiting (Kbps/Mbps) per client device.
+- **Internet Access & App Blocker** — Block individual devices or domain categories with one-click toggles.
+- **Bandwidth Quotas & Scheduling** — Manage data caps per reset cycle (Daily, Monthly, Fixed Total).
+- **Historical Traffic Analytics** — Persistent daily, monthly, and hourly data retention with CSV and JSON exports.
+- **Dual Package Support** — Native `.apk` for OpenWrt 24.10+ and `.ipk` for OpenWrt 19.07–23.05.
+- **Self-Healing Installer** — Automatic fallback extraction and dependency resolution.
 
 ---
 
 ## How to Connect to Router via SSH
 
-Before running installation commands, you need to connect to your OpenWrt router terminal via SSH.
+Before running installation commands, connect to your OpenWrt router terminal via SSH.
 
 ### 1. Windows (PowerShell / Command Prompt) or macOS / Linux (Terminal)
 
@@ -32,7 +47,7 @@ ssh root@192.168.1.1
 *(Replace `192.168.1.1` with your router's IP address if different)*
 
 - **First-time connection notice:** Type `yes` and press Enter when asked to trust the host key.
-- **Password:** Enter your router root password when prompted. (Note: If no password has been set on OpenWrt yet, simply press Enter).
+- **Password:** Enter your router root password when prompted. (If no password has been set on OpenWrt yet, press Enter).
 
 ---
 
@@ -48,7 +63,7 @@ ssh root@192.168.1.1
 
 ## Installation
 
-There are two ways to install Nexora depending on whether your router has internet access.
+There are two ways to install Nexora v1.2.0 depending on whether your router has internet access.
 
 ### Option 1 — Online Installation (Router has internet access)
 
@@ -64,18 +79,18 @@ wget -qO- https://raw.githubusercontent.com/jahidulislamzim/Nexora/main/install.
 curl -sSL https://raw.githubusercontent.com/jahidulislamzim/Nexora/main/install.sh | sh
 ```
 
-The script will detect your package manager, download the correct package, install it, and restart all required services automatically.
+The script automatically detects your package manager (`apk` or `opkg`), fetches `v1.2.0`, installs the package, and restarts all required services.
 
 ---
 
 ### Option 2 — Offline Installation (Deploy from your PC)
 
-Use this method when your router has no internet access or you want to deploy a specific local package file.
+Use this method when your router has no internet access or you want to deploy local package files.
 
 **Prerequisites:**
-- Download the Nexora release folder to your PC
-- The `.apk` or `.ipk` package file must be inside the `packages/` subfolder
-- Your PC must be on the same network as your router
+- Download the Nexora v1.2.0 release folder to your PC
+- Ensure `luci-app-nexora-1.2.0-r1.apk` or `luci-app-nexora_1.2.0-1_all.ipk` is inside the `packages/` subfolder
+- Ensure your PC is on the same network as your router
 - SSH must be enabled on the router
 
 #### On Linux, macOS, or Git Bash (Windows)
@@ -93,7 +108,6 @@ Open a terminal, navigate to the Nexora folder, and run:
 #### On Windows (PowerShell or CMD)
 
 **Easiest method — double-click:**
-
 Double-click `install.bat` in File Explorer. Enter your router IP when prompted.
 
 **From PowerShell:**
@@ -106,27 +120,27 @@ Double-click `install.bat` in File Explorer. Enter your router IP when prompted.
 .\install.ps1 192.168.1.1
 ```
 
-Both methods automatically detect the correct package type (`.apk` or `.ipk`), upload it to the router using SCP, install it, and restart all services.
+Both scripts automatically detect the router's architecture and package format (`.apk` or `.ipk`), upload it to the router using SCP, install `v1.2.0`, and restart all services.
 
 ---
 
 ### Manual Installation (Windows — Advanced)
 
-If you prefer to run the commands manually instead of using the installer scripts:
+If you prefer to run the installation commands manually:
 
-> **Note on SCP:** OpenWrt uses the Dropbear SSH server, which does not include an SFTP server by default. You must use the `-O` flag with `scp` to force legacy SCP mode. Without it, you will get a `sftp-server: not found` error.
+> **Note on SCP:** OpenWrt uses the Dropbear SSH server, which does not include an SFTP server by default. You must use the `-O` flag with `scp` to force legacy SCP mode.
 
 **For OpenWrt 24.10+ (APK package manager):**
 
 ```cmd
-scp -O packages\luci-app-nexora-1.1.1-r1.apk root@192.168.1.1:/tmp/nexora.apk
+scp -O packages\luci-app-nexora-1.2.0-r1.apk root@192.168.1.1:/tmp/nexora.apk
 ssh root@192.168.1.1 "apk add --allow-untrusted --force-overwrite /tmp/nexora.apk && /etc/init.d/rpcd restart && /etc/init.d/nexora restart"
 ```
 
 **For OpenWrt 19.07 – 23.05 (OPKG package manager):**
 
 ```cmd
-scp -O packages\luci-app-nexora_1.1.1-1_all.ipk root@192.168.1.1:/tmp/nexora.ipk
+scp -O packages\luci-app-nexora_1.2.0-1_all.ipk root@192.168.1.1:/tmp/nexora.ipk
 ssh root@192.168.1.1 "opkg install --force-depends --force-reinstall --force-overwrite /tmp/nexora.ipk && /etc/init.d/rpcd restart && /etc/init.d/nexora restart"
 ```
 
@@ -156,7 +170,7 @@ If `scp` fails with `sftp-server: not found`, try one of these alternatives:
    ```bash
    ssh root@192.168.1.1
    # Replace YOUR_PC_IP with your computer's local IP address (e.g. 192.168.1.5)
-   wget -O /tmp/nexora.apk http://YOUR_PC_IP:8000/packages/luci-app-nexora-1.1.1-r1.apk
+   wget -O /tmp/nexora.apk http://YOUR_PC_IP:8000/packages/luci-app-nexora-1.2.0-r1.apk
    ```
 
 **Alternative C — Install SFTP support on the router**
@@ -193,7 +207,6 @@ curl -sSL https://raw.githubusercontent.com/jahidulislamzim/Nexora/main/uninstal
 ```
 
 **Windows — double-click:**
-
 Double-click `uninstall.bat` in File Explorer.
 
 **Windows — PowerShell:**

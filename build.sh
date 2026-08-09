@@ -16,8 +16,8 @@ NC='\033[0m'
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/luci-app-nexora/root"
 
-IPK_VER="1.1.1-1"
-APK_VER="1.1.1-r1"
+IPK_VER="1.2.0-1"
+APK_VER="1.2.0-r1"
 
 mkdir -p "$SCRIPT_DIR/packages"
 IPK_FILE="$SCRIPT_DIR/packages/luci-app-nexora_${IPK_VER}_all.ipk"

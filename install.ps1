@@ -7,8 +7,8 @@
 $GITHUB_USER = "jahidulislamzim"
 $GITHUB_REPO = "Nexora"
 $BRANCH = "main"
-$IPK_VER = "1.1.1-1"
-$APK_VER = "1.1.1-r1"
+$IPK_VER = "1.2.0-1"
+$APK_VER = "1.2.0-r1"
 
 $SSH_OPTS = @("-o", "ConnectTimeout=8", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR")
 
@@ -31,7 +31,7 @@ if (Test-Path "$PSScriptRoot\packages\luci-app-nexora_${IPK_VER}_all.ipk") {
 } elseif (Test-Path "$PSScriptRoot\luci-app-nexora_${IPK_VER}_all.ipk") {
     $IPK_FILE = "$PSScriptRoot\luci-app-nexora_${IPK_VER}_all.ipk"
 } else {
-    $f = Get-ChildItem -Path $PSScriptRoot -Filter "*.ipk" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+    $f = Get-ChildItem -Path $PSScriptRoot -Filter "*.ipk" -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($f) { $IPK_FILE = $f.FullName }
 }
 
@@ -41,7 +41,7 @@ if (Test-Path "$PSScriptRoot\packages\luci-app-nexora-${APK_VER}.apk") {
 } elseif (Test-Path "$PSScriptRoot\luci-app-nexora-${APK_VER}.apk") {
     $APK_FILE = "$PSScriptRoot\luci-app-nexora-${APK_VER}.apk"
 } else {
-    $f = Get-ChildItem -Path $PSScriptRoot -Filter "*.apk" -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+    $f = Get-ChildItem -Path $PSScriptRoot -Filter "*.apk" -Recurse -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($f) { $APK_FILE = $f.FullName }
 }
 
@@ -138,30 +138,34 @@ Write-Host -ForegroundColor Blue "`n[4/4] Installing application & configuring s
 $installScript = "APK_VER='${APK_VER}'
 IPK_VER='${IPK_VER}'
 " + @'
+[ -x /etc/init.d/nexora ] && /etc/init.d/nexora stop >/dev/null 2>&1 || true
+killall -9 netmon-daemon.sh netmon-helper.sh >/dev/null 2>&1 || true
+
 if command -v apk >/dev/null 2>&1; then
-    [ -f /tmp/nexora.apk ] && apk add --allow-untrusted --force-overwrite /tmp/nexora.apk 2>/dev/null || true
+    [ -f /tmp/nexora.apk ] && apk add --allow-untrusted --force-non-repository --force-overwrite /tmp/nexora.apk 2>/dev/null || true
     [ -f "/tmp/luci-app-nexora-${APK_VER}.apk" ] && apk add --allow-untrusted --force-non-repository --force-overwrite "/tmp/luci-app-nexora-${APK_VER}.apk" 2>/dev/null || true
 else
     [ -f /tmp/nexora.ipk ] && opkg install --force-reinstall --force-overwrite --force-depends /tmp/nexora.ipk 2>/dev/null || true
     [ -f "/tmp/luci-app-nexora_${IPK_VER}_all.ipk" ] && opkg install --force-depends --force-reinstall --force-overwrite "/tmp/luci-app-nexora_${IPK_VER}_all.ipk" 2>/dev/null || true
 fi
 
-if [ ! -f /usr/libexec/nexora/netmon-daemon.sh ]; then
-    for pkg in /tmp/nexora.ipk /tmp/luci-app-nexora*.ipk /tmp/*.ipk; do
-        [ -s "$pkg" ] || continue
-        rm -rf /tmp/ipk_extract && mkdir -p /tmp/ipk_extract
-        tar -xzf "$pkg" -C /tmp/ipk_extract 2>/dev/null || tar -xf "$pkg" -C /tmp/ipk_extract 2>/dev/null || true
-        [ -f /tmp/ipk_extract/data.tar.gz ] && tar -xzf /tmp/ipk_extract/data.tar.gz -C / 2>/dev/null || true
-        rm -rf /tmp/ipk_extract
-    done
-    for pkg in /tmp/nexora.apk /tmp/luci-app-nexora*.apk /tmp/*.apk; do
-        [ -s "$pkg" ] || continue
-        rm -rf /tmp/apk_extract && mkdir -p /tmp/apk_extract
-        tar -xzf "$pkg" -C /tmp/apk_extract 2>/dev/null || tar -xf "$pkg" -C /tmp/apk_extract 2>/dev/null || true
-        [ -f /tmp/apk_extract/data.tar.gz ] && tar -xzf /tmp/apk_extract/data.tar.gz -C / 2>/dev/null || true
-        rm -rf /tmp/apk_extract
-    done
-fi
+# Always perform direct payload extraction to guarantee all files are replaced on re-install
+for pkg in /tmp/nexora.ipk /tmp/luci-app-nexora*.ipk /tmp/*.ipk; do
+    [ -s "$pkg" ] || continue
+    rm -rf /tmp/ipk_extract && mkdir -p /tmp/ipk_extract
+    tar -xzf "$pkg" -C /tmp/ipk_extract 2>/dev/null || tar -xf "$pkg" -C /tmp/ipk_extract 2>/dev/null || true
+    [ -f /tmp/ipk_extract/data.tar.gz ] && tar -xzf /tmp/ipk_extract/data.tar.gz -C / 2>/dev/null || true
+    [ -f /tmp/ipk_extract/data.tar ] && tar -xf /tmp/ipk_extract/data.tar -C / 2>/dev/null || true
+    rm -rf /tmp/ipk_extract
+done
+for pkg in /tmp/nexora.apk /tmp/luci-app-nexora*.apk /tmp/*.apk; do
+    [ -s "$pkg" ] || continue
+    rm -rf /tmp/apk_extract && mkdir -p /tmp/apk_extract
+    tar -xzf "$pkg" -C /tmp/apk_extract 2>/dev/null || tar -xf "$pkg" -C /tmp/apk_extract 2>/dev/null || true
+    [ -f /tmp/apk_extract/data.tar.gz ] && tar -xzf /tmp/apk_extract/data.tar.gz -C / 2>/dev/null || true
+    [ -f /tmp/apk_extract/data.tar ] && tar -xf /tmp/apk_extract/data.tar -C / 2>/dev/null || true
+    rm -rf /tmp/apk_extract
+done
 
 rm -f /tmp/nexora.* /tmp/luci-app-nexora* 2>/dev/null || true
 [ -d /usr/libexec/nexora ] && chmod +x /usr/libexec/nexora/* 2>/dev/null || true
@@ -189,6 +193,7 @@ touch /www/luci-static/resources/view/nexora/*.js 2>/dev/null || true
 rm -rf /tmp/luci-indexcache /tmp/luci-modulecache/
 /etc/init.d/rpcd restart >/dev/null 2>&1 || true
 [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd restart >/dev/null 2>&1 || true
+[ -x /etc/init.d/nginx ] && /etc/init.d/nginx reload >/dev/null 2>&1 || true
 /etc/init.d/nexora enable >/dev/null 2>&1 || true
 /etc/init.d/nexora restart >/dev/null 2>&1 || true
 '@
