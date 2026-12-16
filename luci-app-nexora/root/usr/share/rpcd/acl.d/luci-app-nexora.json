@@ -1,0 +1,17 @@
+{
+	"luci-app-nexora": {
+		"description": "Grant full permissions for Nexora RPC calls and UCI settings",
+		"read": {
+			"ubus": {
+				"luci.nexora": [ "get_devices", "get_stats", "get_history", "get_qos_status", "get_netinfo", "get_url_block_status" ]
+			},
+			"uci": [ "nexora" ]
+		},
+		"write": {
+			"ubus": {
+				"luci.nexora": [ "reset_stats", "apply_qos", "set_qos_enabled", "toggle_qos_rule", "toggle_block", "set_quota", "set_device_name", "add_blocked_domain", "delete_blocked_domain", "toggle_blocked_domain", "apply_url_block", "set_antibypass_options", "add_vpn_block_device", "delete_vpn_block_device", "toggle_vpn_block_device", "toggle_engine" ]
+			},
+			"uci": [ "nexora" ]
+		}
+	}
+}

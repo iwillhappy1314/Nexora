@@ -1,0 +1,408 @@
+#!/bin/sh
+# RPCD Executable Plugin for luci-app-nexora
+# Exposes UBUS methods for the LuCI frontend. Reads are served from the
+# daemon's cached snapshot for speed; writes are delegated to the engines.
+
+HELPER="/usr/libexec/nexora/netmon-helper.sh"
+QOS="/usr/libexec/nexora/qos-engine.sh"
+ARCHIVER="/usr/libexec/nexora/stats-archiver.sh"
+NETINFO="/usr/libexec/nexora/netmon-netinfo.sh"
+URLBLOCK="/usr/libexec/nexora/urlblock-engine.sh"
+
+case "$1" in
+	list)
+		echo '{'
+		echo '  "get_devices": {},'
+		echo '  "get_stats": {},'
+		echo '  "get_history": { "range": "str" },'
+		echo '  "get_qos_status": {},'
+		echo '  "get_netinfo": {},'
+		echo '  "get_url_block_status": {},'
+		echo '  "reset_stats": { "target": "str" },'
+		echo '  "apply_qos": {},'
+		echo '  "set_qos_enabled": { "enabled": "str" },'
+		echo '  "toggle_qos_rule": { "section": "str", "enabled": "str" },'
+		echo '  "toggle_block": { "target": "str", "block": "str" },'
+		echo '  "set_quota": { "target_mac": "str", "target_ip": "str", "quota_bytes": "str" },'
+		echo '  "set_device_name": { "target_mac": "str", "name": "str" },'
+		echo '  "apply_url_block": {},'
+		echo '  "add_blocked_domain": { "domain": "str", "mac": "str", "category": "str" },'
+		echo '  "delete_blocked_domain": { "section": "str" },'
+		echo '  "toggle_blocked_domain": { "section": "str", "enabled": "str" },'
+		echo '  "set_antibypass_options": { "force_local_dns": "str", "block_encrypted_dns": "str", "tls_sni_filtering": "str" },'
+		echo '  "add_vpn_block_device": { "mac": "str" },'
+		echo '  "delete_vpn_block_device": { "mac": "str" },'
+		echo '  "toggle_vpn_block_device": { "mac": "str", "enabled": "str" }'
+		echo '}'
+		;;
+	call)
+		case "$2" in
+			get_devices)
+				if [ -x "$HELPER" ]; then
+					"$HELPER" devices
+				else
+					echo '{"error":"helper_missing"}'
+				fi
+				;;
+			get_stats)
+				if [ -x "$HELPER" ]; then
+					"$HELPER" stats
+				else
+					echo '{"error":"helper_missing"}'
+				fi
+				;;
+			get_history)
+				input=$(cat 2>/dev/null)
+				range=$(echo "$input" | grep -o '"range"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				range=${range:-today}
+				if [ -x "$ARCHIVER" ]; then
+					"$ARCHIVER" get "$range"
+				else
+					echo '{"error":"archiver_missing"}'
+				fi
+				;;
+			get_qos_status)
+				if [ -x "$QOS" ]; then
+					"$QOS" status
+				else
+					echo '{"error":"qos_engine_missing"}'
+				fi
+				;;
+			get_netinfo)
+				if [ -x "$NETINFO" ]; then
+					"$NETINFO"
+				else
+					echo '{"error":"netinfo_missing"}'
+				fi
+				;;
+			get_url_block_status)
+				if [ -x "$URLBLOCK" ]; then
+					"$URLBLOCK" status
+				else
+					echo '{"error":"urlblock_engine_missing"}'
+				fi
+				;;
+			reset_stats)
+				input=$(cat 2>/dev/null)
+				target=$(echo "$input" | grep -o '"target"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				target=${target:-all}
+				if [ -x "$ARCHIVER" ]; then
+					"$ARCHIVER" reset "$target"
+				else
+					echo '{"error":"archiver_missing"}'
+				fi
+				;;
+			apply_qos)
+				if [ -x "$QOS" ]; then
+					"$QOS" apply
+				else
+					echo '{"error":"qos_engine_missing"}'
+				fi
+				;;
+			set_qos_enabled)
+				input=$(cat 2>/dev/null)
+				enabled=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					enabled=$(echo "$input" | jsonfilter -e '@.enabled' 2>/dev/null)
+				fi
+				[ -z "$enabled" ] && enabled=$(echo "$input" | grep -o '"enabled"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$(uci -q get nexora.qos)" ] && uci set nexora.qos=qos
+				if [ "$enabled" = "1" ] || [ "$enabled" = "true" ]; then
+					uci set nexora.qos.enabled='1'
+				else
+					uci set nexora.qos.enabled='0'
+				fi
+				uci commit nexora
+				if [ -x "$QOS" ]; then
+					"$QOS" apply
+				else
+					echo '{"status":"ok"}'
+				fi
+				;;
+			toggle_qos_rule)
+				input=$(cat 2>/dev/null)
+				section=""
+				enabled=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					section=$(echo "$input" | jsonfilter -e '@.section' 2>/dev/null)
+					enabled=$(echo "$input" | jsonfilter -e '@.enabled' 2>/dev/null)
+				fi
+				[ -z "$section" ] && section=$(echo "$input" | grep -o '"section"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$enabled" ] && enabled=$(echo "$input" | grep -o '"enabled"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$section" ]; then
+					if [ "$enabled" = "1" ] || [ "$enabled" = "true" ]; then
+						uci set nexora."$section".enabled='1'
+					else
+						uci set nexora."$section".enabled='0'
+					fi
+					uci commit nexora
+					if [ -x "$QOS" ]; then
+						"$QOS" apply
+					else
+						echo '{"status":"ok"}'
+					fi
+				else
+					echo '{"error":"missing_section"}'
+				fi
+				;;
+			apply_url_block)
+				if [ -x "$URLBLOCK" ]; then
+					"$URLBLOCK" apply
+				else
+					echo '{"error":"urlblock_engine_missing"}'
+				fi
+				;;
+			add_blocked_domain)
+				input=$(cat 2>/dev/null)
+				domain=""
+				mac=""
+				category=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					domain=$(echo "$input" | jsonfilter -e '@.domain' 2>/dev/null)
+					[ -z "$domain" ] && domain=$(echo "$input" | jsonfilter -e '@[0]' 2>/dev/null)
+					mac=$(echo "$input" | jsonfilter -e '@.mac' 2>/dev/null)
+					[ -z "$mac" ] && mac=$(echo "$input" | jsonfilter -e '@[1]' 2>/dev/null)
+					category=$(echo "$input" | jsonfilter -e '@.category' 2>/dev/null)
+					[ -z "$category" ] && category=$(echo "$input" | jsonfilter -e '@[2]' 2>/dev/null)
+				fi
+				[ -z "$domain" ] && domain=$(echo "$input" | grep -o '"domain"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$mac" ] && mac=$(echo "$input" | grep -o '"mac"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$category" ] && category=$(echo "$input" | grep -o '"category"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+
+				mac=${mac:-all}
+				category=${category:-custom}
+
+				if [ -n "$domain" ]; then
+					sec=$(uci add nexora block_domain)
+					uci set nexora."$sec".domain="$domain"
+					uci set nexora."$sec".enabled='1'
+					uci set nexora."$sec".mac="$mac"
+					uci set nexora."$sec".category="$category"
+					uci commit nexora
+					[ -x "$URLBLOCK" ] && "$URLBLOCK" apply >/dev/null 2>&1 || true
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_domain"}'
+				fi
+				;;
+			delete_blocked_domain)
+				input=$(cat 2>/dev/null)
+				section=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					section=$(echo "$input" | jsonfilter -e '@.section' 2>/dev/null)
+				fi
+				[ -z "$section" ] && section=$(echo "$input" | grep -o '"section"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$section" ]; then
+					uci delete nexora."$section" 2>/dev/null || true
+					uci commit nexora
+					[ -x "$URLBLOCK" ] && "$URLBLOCK" apply >/dev/null 2>&1 || true
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_section"}'
+				fi
+				;;
+			toggle_blocked_domain)
+				input=$(cat 2>/dev/null)
+				section=""
+				enabled=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					section=$(echo "$input" | jsonfilter -e '@.section' 2>/dev/null)
+					enabled=$(echo "$input" | jsonfilter -e '@.enabled' 2>/dev/null)
+				fi
+				[ -z "$section" ] && section=$(echo "$input" | grep -o '"section"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$enabled" ] && enabled=$(echo "$input" | grep -o '"enabled"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$section" ]; then
+					if [ "$enabled" = "1" ] || [ "$enabled" = "true" ]; then
+						uci set nexora."$section".enabled='1'
+					else
+						uci set nexora."$section".enabled='0'
+					fi
+					uci commit nexora
+					[ -x "$URLBLOCK" ] && "$URLBLOCK" apply >/dev/null 2>&1 || true
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_section"}'
+				fi
+				;;
+			set_antibypass_options)
+				input=$(cat 2>/dev/null)
+				force_local_dns=""
+				block_encrypted_dns=""
+				tls_sni_filtering=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					force_local_dns=$(echo "$input" | jsonfilter -e '@.force_local_dns' 2>/dev/null)
+					block_encrypted_dns=$(echo "$input" | jsonfilter -e '@.block_encrypted_dns' 2>/dev/null)
+					tls_sni_filtering=$(echo "$input" | jsonfilter -e '@.tls_sni_filtering' 2>/dev/null)
+				fi
+				[ -z "$force_local_dns" ] && force_local_dns=$(echo "$input" | grep -o '"force_local_dns"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$block_encrypted_dns" ] && block_encrypted_dns=$(echo "$input" | grep -o '"block_encrypted_dns"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$tls_sni_filtering" ] && tls_sni_filtering=$(echo "$input" | grep -o '"tls_sni_filtering"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+
+				[ -z "$(uci -q get nexora.blocker)" ] && uci set nexora.blocker=blocker
+				[ -n "$force_local_dns" ] && uci set nexora.blocker.force_local_dns="$force_local_dns"
+				[ -n "$block_encrypted_dns" ] && uci set nexora.blocker.block_encrypted_dns="$block_encrypted_dns"
+				[ -n "$tls_sni_filtering" ] && uci set nexora.blocker.tls_sni_filtering="$tls_sni_filtering"
+				uci del nexora.blocker.block_commercial_vpn 2>/dev/null || true
+
+				uci commit nexora
+				[ -x "$URLBLOCK" ] && "$URLBLOCK" apply >/dev/null 2>&1 || true
+				echo '{"status":"ok"}'
+				;;
+			add_vpn_block_device)
+				input=$(cat 2>/dev/null)
+				mac=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					mac=$(echo "$input" | jsonfilter -e '@.mac' 2>/dev/null)
+					[ -z "$mac" ] && mac=$(echo "$input" | jsonfilter -e '@[0]' 2>/dev/null)
+				fi
+				[ -z "$mac" ] && mac=$(echo "$input" | grep -o '"mac"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$mac" ]; then
+					sec="vpn_block_$(echo "$mac" | tr -cd 'a-zA-Z0-9')"
+					uci set nexora."$sec"=vpn_block
+					uci set nexora."$sec".mac="$mac"
+					uci set nexora."$sec".enabled='1'
+					uci commit nexora
+					[ -x "$URLBLOCK" ] && "$URLBLOCK" apply >/dev/null 2>&1 || true
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_mac"}'
+				fi
+				;;
+			toggle_vpn_block_device)
+				input=$(cat 2>/dev/null)
+				mac=""
+				enabled=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					mac=$(echo "$input" | jsonfilter -e '@.mac' 2>/dev/null)
+					[ -z "$mac" ] && mac=$(echo "$input" | jsonfilter -e '@[0]' 2>/dev/null)
+					enabled=$(echo "$input" | jsonfilter -e '@.enabled' 2>/dev/null)
+					[ -z "$enabled" ] && enabled=$(echo "$input" | jsonfilter -e '@[1]' 2>/dev/null)
+				fi
+				[ -z "$mac" ] && mac=$(echo "$input" | grep -o '"mac"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				[ -z "$enabled" ] && enabled=$(echo "$input" | grep -o '"enabled"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$mac" ]; then
+					sec="vpn_block_$(echo "$mac" | tr -cd 'a-zA-Z0-9')"
+					if [ "$enabled" = "1" ] || [ "$enabled" = "true" ]; then
+						uci set nexora."$sec".enabled='1'
+					else
+						uci set nexora."$sec".enabled='0'
+					fi
+					uci commit nexora
+					[ -x "$URLBLOCK" ] && "$URLBLOCK" apply >/dev/null 2>&1 || true
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_mac"}'
+				fi
+				;;
+			delete_vpn_block_device)
+				input=$(cat 2>/dev/null)
+				mac=""
+				if command -v jsonfilter >/dev/null 2>&1; then
+					mac=$(echo "$input" | jsonfilter -e '@.mac' 2>/dev/null)
+					[ -z "$mac" ] && mac=$(echo "$input" | jsonfilter -e '@[0]' 2>/dev/null)
+				fi
+				[ -z "$mac" ] && mac=$(echo "$input" | grep -o '"mac"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$mac" ]; then
+					sec="vpn_block_$(echo "$mac" | tr -cd 'a-zA-Z0-9')"
+					uci delete nexora."$sec" 2>/dev/null || true
+					uci commit nexora
+					[ -x "$URLBLOCK" ] && "$URLBLOCK" apply >/dev/null 2>&1 || true
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_mac"}'
+				fi
+				;;
+			toggle_block)
+				input=$(cat 2>/dev/null)
+				target=$(echo "$input" | grep -o '"target"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				block=$(echo "$input" | grep -o '"block"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$target" ]; then
+					sec_name="quick_block_$(echo "$target" | tr -cd 'a-zA-Z0-9')"
+					if [ "$block" = "1" ] || [ "$block" = "true" ]; then
+						uci set nexora."$sec_name"=qos_rule
+						uci set nexora."$sec_name".enabled='1'
+						uci set nexora."$sec_name".block='1'
+						if echo "$target" | grep -q ':'; then
+							uci set nexora."$sec_name".mac="$target"
+						else
+							uci set nexora."$sec_name".target="$target"
+						fi
+					else
+						uci delete nexora."$sec_name" 2>/dev/null || true
+					fi
+					uci commit nexora
+					if [ -x "$QOS" ]; then
+						"$QOS" apply >/dev/null 2>&1 || true
+					fi
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_target"}'
+				fi
+				;;
+			set_quota)
+				input=$(cat 2>/dev/null)
+				target_mac=$(echo "$input" | grep -o '"target_mac"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				target_ip=$(echo "$input" | grep -o '"target_ip"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				quota_bytes=$(echo "$input" | grep -o '"quota_bytes"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				quota_val=$(echo "$input" | grep -o '"quota_val"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				quota_unit=$(echo "$input" | grep -o '"quota_unit"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				reset_cycle=$(echo "$input" | grep -o '"reset_cycle"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+
+				sec_name="rule_$(echo "${target_mac:-$target_ip}" | tr -cd 'a-zA-Z0-9')"
+				if [ -n "$quota_bytes" ] && [ "$quota_bytes" -gt 0 ] 2>/dev/null; then
+					uci set nexora."$sec_name"=qos_rule
+					uci set nexora."$sec_name".enabled='1'
+					[ -n "$target_mac" ] && uci set nexora."$sec_name".mac="$target_mac"
+					[ -n "$target_ip" ] && uci set nexora."$sec_name".target="$target_ip"
+					uci set nexora."$sec_name".quota_bytes="$quota_bytes"
+					[ -n "$quota_val" ] && uci set nexora."$sec_name".quota_val="$quota_val"
+					[ -n "$quota_unit" ] && uci set nexora."$sec_name".quota_unit="$quota_unit"
+					[ -n "$reset_cycle" ] && uci set nexora."$sec_name".reset_cycle="$reset_cycle"
+				else
+					has_down=$(uci -q get nexora."$sec_name".max_down)
+					if [ -z "$has_down" ] || [ "$has_down" = "0" ]; then
+						uci delete nexora."$sec_name" 2>/dev/null || true
+					else
+						uci delete nexora."$sec_name".quota_bytes 2>/dev/null || true
+						uci delete nexora."$sec_name".quota_val 2>/dev/null || true
+						uci delete nexora."$sec_name".quota_unit 2>/dev/null || true
+					fi
+				fi
+				uci commit nexora
+				if [ -x "$QOS" ]; then
+					"$QOS" apply >/dev/null 2>&1 || true
+				fi
+				echo '{"status":"ok"}'
+				;;
+			set_device_name)
+				input=$(cat 2>/dev/null)
+				target_mac=$(echo "$input" | grep -o '"target_mac"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				name=$(echo "$input" | grep -o '"name"[ ]*:[ ]*"[^"]*"' | cut -d'"' -f4)
+				if [ -n "$target_mac" ]; then
+					m12=$(echo "$target_mac" | tr -cd 'a-zA-Z0-9' | tr '[:upper:]' '[:lower:]')
+					sec_name="alias_${m12}"
+					if [ -n "$name" ]; then
+						uci set nexora."$sec_name"=device_name
+						uci set nexora."$sec_name".mac="$(echo "$target_mac" | tr '[:upper:]' '[:lower:]')"
+						uci set nexora."$sec_name".name="$name"
+					else
+						uci delete nexora."$sec_name" 2>/dev/null || true
+					fi
+					uci commit nexora
+					[ -x "$HELPER" ] && "$HELPER" sync >/dev/null 2>&1 || true
+					echo '{"status":"ok"}'
+				else
+					echo '{"error":"missing_mac"}'
+				fi
+				;;
+			*)
+				echo '{"error":"method_not_found"}'
+				;;
+		esac
+		;;
+	*)
+		exit 1
+		;;
+esac
+
+exit 0

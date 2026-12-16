@@ -1,0 +1,27 @@
+config global 'global'
+	option enabled '1'
+	option wan_interface 'wan'
+	option lan_interface 'br-lan'
+	option poll_interval '1'
+	option sync_interval '5m'
+	option storage_path '/etc/nexora/history'
+	option sync_on_shutdown '1'
+	option show_temp '1'
+	option show_swap '1'
+
+config telegram 'telegram'
+	option enabled '0'
+	option bot_token ''
+	option chat_id ''
+	option notifications '1'
+
+config qos 'qos'
+
+config blocker 'blocker'
+	option force_local_dns '1'
+	option block_encrypted_dns '1'
+	option tls_sni_filtering '1'
+
+
+
+
