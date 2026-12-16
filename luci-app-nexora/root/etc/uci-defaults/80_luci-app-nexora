@@ -1,0 +1,75 @@
+#!/bin/sh
+# UCI defaults script for luci-app-nexora
+
+if [ ! -e /etc/config/nexora ]; then
+	touch /etc/config/nexora
+	uci batch <<EOF
+set nexora.global=global
+set nexora.global.enabled='1'
+set nexora.global.wan_interface='wan'
+set nexora.global.lan_interface='br-lan'
+set nexora.global.poll_interval='1'
+set nexora.global.sync_interval='5m'
+set nexora.global.storage_path='/etc/nexora/history'
+set nexora.global.sync_on_shutdown='1'
+set nexora.global.show_temp='1'
+set nexora.global.show_swap='1'
+	set nexora.qos=qos
+	set nexora.qos.enabled='1'
+	set nexora.blocker=blocker
+	set nexora.blocker.force_local_dns='1'
+	set nexora.blocker.block_encrypted_dns='1'
+	set nexora.blocker.tls_sni_filtering='1'
+	commit nexora
+EOF
+else
+	# Non-destructive: populate missing global & blocker options
+	[ -z "$(uci -q get nexora.global)" ] && uci set nexora.global=global 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.enabled)" ] && uci set nexora.global.enabled='1' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.wan_interface)" ] && uci set nexora.global.wan_interface='wan' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.lan_interface)" ] && uci set nexora.global.lan_interface='br-lan' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.poll_interval)" ] && uci set nexora.global.poll_interval='1' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.sync_interval)" ] && uci set nexora.global.sync_interval='5m' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.storage_path)" ] && uci set nexora.global.storage_path='/etc/nexora/history' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.sync_on_shutdown)" ] && uci set nexora.global.sync_on_shutdown='1' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.show_temp)" ] && uci set nexora.global.show_temp='1' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.global.show_swap)" ] && uci set nexora.global.show_swap='1' 2>/dev/null || true
+
+	[ -z "$(uci -q get nexora.qos)" ] && uci set nexora.qos=qos 2>/dev/null || true
+	[ -z "$(uci -q get nexora.qos.enabled)" ] && uci set nexora.qos.enabled='1' 2>/dev/null || true
+
+	[ -z "$(uci -q get nexora.blocker)" ] && uci set nexora.blocker=blocker 2>/dev/null || true
+	[ -z "$(uci -q get nexora.blocker.force_local_dns)" ] && uci set nexora.blocker.force_local_dns='1' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.blocker.block_encrypted_dns)" ] && uci set nexora.blocker.block_encrypted_dns='1' 2>/dev/null || true
+	[ -z "$(uci -q get nexora.blocker.tls_sni_filtering)" ] && uci set nexora.blocker.tls_sni_filtering='1' 2>/dev/null || true
+	uci del nexora.blocker.block_commercial_vpn 2>/dev/null || true
+	uci del nexora.blocker.anti_vpn 2>/dev/null || true
+	uci del nexora.blocker.anti_vpn_mac 2>/dev/null || true
+
+	uci del nexora.global.sync_interval_minutes 2>/dev/null || true
+	uci del nexora.global.history_retention_days 2>/dev/null || true
+	uci del nexora.global.unit 2>/dev/null || true
+	uci commit nexora 2>/dev/null || true
+fi
+
+# Register service in ucitrack so LuCI Save & Apply reloads nexora
+uci -q get ucitrack.@nexora[0] >/dev/null || {
+	uci add ucitrack nexora 2>/dev/null || true
+	uci set ucitrack.@nexora[-1].init='nexora' 2>/dev/null || true
+	uci commit ucitrack 2>/dev/null || true
+}
+
+# Remove legacy cron.d files
+rm -f /etc/cron.d/nexora 2>/dev/null || true
+
+# Ensure executables have correct permissions
+chmod +x /usr/libexec/rpcd/luci.nexora 2>/dev/null || true
+chmod +x /usr/libexec/nexora/*.sh 2>/dev/null || true
+chmod +x /etc/init.d/nexora 2>/dev/null || true
+
+# Enable and restart nexora init service & rpcd daemon
+/etc/init.d/rpcd restart >/dev/null 2>&1 || true
+/etc/init.d/nexora enable >/dev/null 2>&1 || true
+/etc/init.d/nexora restart >/dev/null 2>&1 || true
+
+exit 0

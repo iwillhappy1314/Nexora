@@ -1,0 +1,67 @@
+{
+	"admin/network/nexora": {
+		"title": "Nexora",
+		"action": {
+			"type": "firstchild"
+		},
+		"depends": {
+			"acl": [ "luci-app-nexora" ]
+		}
+	},
+	"admin/network/nexora/dashboard": {
+		"title": "Dashboard",
+		"order": 1,
+		"action": {
+			"type": "view",
+			"path": "nexora/dashboard"
+		}
+	},
+	"admin/network/nexora/qos": {
+		"title": "QoS Manager",
+		"order": 2,
+		"action": {
+			"type": "view",
+			"path": "nexora/qos"
+		}
+	},
+	"admin/network/nexora/blocker": {
+		"title": "Website Blocker",
+		"order": 3,
+		"action": {
+			"type": "view",
+			"path": "nexora/blocker"
+		}
+	},
+	"admin/network/nexora/upstreams": {
+		"title": "Upstreams",
+		"order": 4,
+		"action": {
+			"type": "view",
+			"path": "nexora/upstreams"
+		}
+	},
+	"admin/network/nexora/history": {
+		"title": "Traffic History",
+		"order": 5,
+		"action": {
+			"type": "view",
+			"path": "nexora/history"
+		}
+	},
+	"admin/network/nexora/settings": {
+		"title": "Settings",
+		"order": 6,
+		"action": {
+			"type": "view",
+			"path": "nexora/settings"
+		}
+	},
+	"admin/network/nexora/about": {
+		"title": "About",
+		"order": 7,
+		"action": {
+			"type": "view",
+			"path": "nexora/about"
+		}
+	}
+}
